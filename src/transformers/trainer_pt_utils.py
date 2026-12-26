@@ -736,8 +736,9 @@ class BatchRebalanceSampler(Sampler):
     ```
     """
 
-    # Weight of the attention's O(L^2) term in the cost model.
-    QUADRATIC_COST_COEF = 0.001
+    # Cost of attending to one more token, relative to a token's own work (projections, MLP, LM head). About 2e-5 to
+    # 2e-4 with SDPA in decoder models from 0.4B to 8B parameters, and up to 9e-4 with eager attention.
+    QUADRATIC_COST_COEF = 2e-4
 
     def __init__(
         self,

@@ -855,6 +855,18 @@ class TrainerSamplerTest(unittest.TestCase):
         self.assertTrue(all(sz >= 1 for sz in micro_batch_sizes))
         self.assertEqual(covered, {0})
 
+    def test_batch_rebalance_balances_padded_tokens(self):
+        """At chat lengths a micro-batch's time follows its padded tokens, so ranks must get about as many of them."""
+        generator = torch.Generator().manual_seed(0)
+        lengths = (torch.randn(2048, generator=generator) * 0.8 + 6.7).exp().long().clamp(16, 4096).tolist()
+        samplers = [BatchRebalanceSampler(lengths, 32, dp_size=4, grad_accum=1, rank=rank) for rank in range(4)]
+        slowest = mean = 0
+        for micro_batches in zip(*samplers):
+            tokens = [len(batch) * max(lengths[i] for i in batch) for batch in micro_batches]
+            slowest += max(tokens)
+            mean += sum(tokens) / len(tokens)
+        self.assertLess(slowest / mean, 1.25)
+
     def test_batch_rebalance_trainer_effective_batch_size_formula(self):
         """Regression for the effective_batch_size calculation in Trainer._get_train_sampler.
 
